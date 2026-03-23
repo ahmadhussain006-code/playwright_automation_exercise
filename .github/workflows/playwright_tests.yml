@@ -1,0 +1,95 @@
+name: Playwright Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: playwright install --with-deps
+
+      - name: Create .env file
+        run: |
+          cat <<EOF > .env
+          BASE_URL=${{ secrets.BASE_URL || 'https://automationexercise.com' }}
+          TEST_NAME=${{ secrets.TEST_NAME || 'Ahmad Hussain' }}
+          TEST_FIRST_NAME=${{ secrets.TEST_FIRST_NAME || 'Ahmad' }}
+          TEST_LAST_NAME=${{ secrets.TEST_LAST_NAME || 'Hussain' }}
+          TEST_PASSWORD=${{ secrets.TEST_PASSWORD || 'Test@123' }}
+          TEST_ADDRESS=${{ secrets.TEST_ADDRESS || 'Test Street' }}
+          TEST_COUNTRY=${{ secrets.TEST_COUNTRY || 'India' }}
+          TEST_STATE=${{ secrets.TEST_STATE || 'UP' }}
+          TEST_CITY=${{ secrets.TEST_CITY || 'Lucknow' }}
+          TEST_ZIPCODE=${{ secrets.TEST_ZIPCODE || '226001' }}
+          TEST_MOBILE=${{ secrets.TEST_MOBILE || '9999999999' }}
+          TEST_DOB_DAY=${{ secrets.TEST_DOB_DAY || '24' }}
+          TEST_DOB_MONTH=${{ secrets.TEST_DOB_MONTH || 'November' }}
+          TEST_DOB_YEAR=${{ secrets.TEST_DOB_YEAR || '1991' }}
+          BROWSER=${{ matrix.browser }}
+          HEADLESS=true
+          SLOW_MO=0
+          TIMEOUT=30000
+          LOG_LEVEL=INFO
+          OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
+          AI_MODEL=gpt-4o
+          AI_TESTING_ENABLED=false
+          USE_AI_DATA=false
+          EOF
+
+      - name: Run tests
+        run: |
+          pytest tests/test_register_user.py --browser-name=${{ matrix.browser }} \
+            --html=reports/${{ matrix.browser }}/report.html --self-contained-html || true
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ matrix.browser }}
+          path: reports/${{ matrix.browser }}/
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.browser }}
+          path: screenshots/${{ matrix.browser }}/
+          if-no-files-found: ignore
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.browser }}
+          path: logs/
+
+      - name: Upload AI summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-summary-${{ matrix.browser }}
+          path: reports/ai_test_summary.txt
+          if-no-files-found: ignore
